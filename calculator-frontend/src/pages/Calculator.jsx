@@ -1,20 +1,39 @@
 import { useState, useEffect } from "react";
+import axios from "axios";
 
 function Calculator() {
 
+    const API_URL = import.meta.env.VITE_API_URL;
+
     const [display, setDisplay] = useState("");
+
     const [history, setHistory] = useState([]);
 
+    const [loading, setLoading] = useState(false);
+
+    const [error, setError] = useState("");
+
+    const token =
+        localStorage.getItem("token");
+
     const handleClick = (value) => {
+
         setDisplay(display + value);
+
     };
 
     const clearDisplay = () => {
+
         setDisplay("");
+
+        setError("");
+
     };
 
     const backspace = () => {
+
         setDisplay(display.slice(0, -1));
+
     };
 
     // GET API
@@ -22,23 +41,27 @@ function Calculator() {
 
         try {
 
-            const response = await fetch(
-                "http://127.0.0.1:5000/history"
+            const response = await axios.get(
+                `${API_URL}/history`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
             );
 
-            const data = await response.json();
+            setHistory(response.data.reverse());
 
-            setHistory(data.reverse());
-
-            // Save in localStorage
             localStorage.setItem(
                 "calculatorHistory",
-                JSON.stringify(data)
+                JSON.stringify(response.data)
             );
 
         } catch (error) {
 
             console.log(error);
+
+            setError("Unauthorized Access");
 
         }
     };
@@ -48,47 +71,45 @@ function Calculator() {
 
         try {
 
-            const response = await fetch(
-                "http://127.0.0.1:5000/calculate",
+            setLoading(true);
+
+            setError("");
+
+            const response = await axios.post(
+                `${API_URL}/calculate`,
                 {
-                    method: "POST",
-
+                    expression: display,
+                },
+                {
                     headers: {
-                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`,
                     },
-
-                    body: JSON.stringify({
-                        expression: display,
-                    }),
                 }
             );
 
-            const data = await response.json();
+            setDisplay(
+                response.data.result.toString()
+            );
 
-            if (data.result !== undefined) {
-
-                setDisplay(data.result.toString());
-
-                fetchHistory();
-
-            } else {
-
-                setDisplay("Error");
-
-            }
+            fetchHistory();
 
         } catch (error) {
 
-            setDisplay("Server Error");
+            setError("Invalid Expression");
+
+        } finally {
+
+            setLoading(false);
 
         }
     };
 
-    // Load history
     useEffect(() => {
 
         const savedHistory =
-            localStorage.getItem("calculatorHistory");
+            localStorage.getItem(
+                "calculatorHistory"
+            );
 
         if (savedHistory) {
 
@@ -99,6 +120,62 @@ function Calculator() {
         fetchHistory();
 
     }, []);
+
+    useEffect(() => {
+
+        const handleKeyDown = (event) => {
+
+            const key = event.key;
+
+            // ENTER
+            if (key === "Enter") {
+
+                calculateResult();
+
+                return;
+            }
+
+            // BACKSPACE
+            if (key === "Backspace") {
+
+                setDisplay(
+                    prev => prev.slice(0, -1)
+                );
+
+                return;
+            }
+
+            // ESCAPE
+            if (key === "Escape") {
+
+                setDisplay("");
+
+                return;
+            }
+
+            // ALLOWED KEYS
+            if (/[0-9+\-*/.%()]/.test(key)) {
+
+                setDisplay(
+                    prev => prev + key
+                );
+            }
+        };
+
+        window.addEventListener(
+            "keydown",
+            handleKeyDown
+        );
+
+        return () => {
+
+            window.removeEventListener(
+                "keydown",
+                handleKeyDown
+            );
+        };
+
+    }, [display]);
 
     return (
         <div className="container">
@@ -112,45 +189,105 @@ function Calculator() {
                     className="display"
                 />
 
+                {error && (
+                    <p className="error-text">
+                        {error}
+                    </p>
+                )}
+
+                {loading && (
+                    <p className="loading-text">
+                        Calculating...
+                    </p>
+                )}
+
                 <div className="buttons">
 
-                    <button onClick={clearDisplay}>C</button>
-
-                    <button onClick={backspace}>⌫</button>
-
-                    <button onClick={() => handleClick("/")}>/</button>
-
-                    <button onClick={() => handleClick("*")}>×</button>
-
-                    <button onClick={() => handleClick("sqrt(")}>
-                        √
+                    <button onClick={clearDisplay}>
+                        C
                     </button>
 
-                    <button onClick={() => handleClick("%")}>
-                        %
+                    <button onClick={backspace}>
+                        ⌫
                     </button>
 
-                    <button onClick={() => handleClick("7")}>7</button>
+                    <button
+                        onClick={() => handleClick("/")}
+                    >
+                        /
+                    </button>
 
-                    <button onClick={() => handleClick("8")}>8</button>
+                    <button
+                        onClick={() => handleClick("*")}
+                    >
+                        ×
+                    </button>
 
-                    <button onClick={() => handleClick("9")}>9</button>
+                    <button
+                        onClick={() => handleClick("7")}
+                    >
+                        7
+                    </button>
 
-                    <button onClick={() => handleClick("-")}>-</button>
+                    <button
+                        onClick={() => handleClick("8")}
+                    >
+                        8
+                    </button>
 
-                    <button onClick={() => handleClick("4")}>4</button>
+                    <button
+                        onClick={() => handleClick("9")}
+                    >
+                        9
+                    </button>
 
-                    <button onClick={() => handleClick("5")}>5</button>
+                    <button
+                        onClick={() => handleClick("-")}
+                    >
+                        -
+                    </button>
 
-                    <button onClick={() => handleClick("6")}>6</button>
+                    <button
+                        onClick={() => handleClick("4")}
+                    >
+                        4
+                    </button>
 
-                    <button onClick={() => handleClick("+")}>+</button>
+                    <button
+                        onClick={() => handleClick("5")}
+                    >
+                        5
+                    </button>
 
-                    <button onClick={() => handleClick("1")}>1</button>
+                    <button
+                        onClick={() => handleClick("6")}
+                    >
+                        6
+                    </button>
 
-                    <button onClick={() => handleClick("2")}>2</button>
+                    <button
+                        onClick={() => handleClick("+")}
+                    >
+                        +
+                    </button>
 
-                    <button onClick={() => handleClick("3")}>3</button>
+                    <button
+                        onClick={() => handleClick("1")}
+                    >
+                        1
+                    </button>
+
+                    <button
+                        onClick={() => handleClick("2")}
+                    >
+                        2
+                    </button>
+
+                    <button
+                        onClick={() => handleClick("3")}
+                    >
+                        3
+                    </button>
 
                     <button
                         className="equal"
@@ -166,7 +303,9 @@ function Calculator() {
                         0
                     </button>
 
-                    <button onClick={() => handleClick(".")}>
+                    <button
+                        onClick={() => handleClick(".")}
+                    >
                         .
                     </button>
 

@@ -1,52 +1,237 @@
+import { useEffect, useState } from "react";
+import axios from "axios";
+
 import {
-  BrowserRouter,
-  Routes,
-  Route,
-  Link,
-} from "react-router-dom";
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+} from "recharts";
 
-import Calculator from "./pages/Calculator";
-import History from "./pages/History";
-import About from "./pages/About";
+function Admin() {
 
-import "./App.css";
+  const API_URL =
+    import.meta.env.VITE_API_URL;
 
-function App() {
+  const token =
+    localStorage.getItem("token");
+
+  const [data, setData] = useState([]);
+
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    totalCalculations: 0,
+  });
+
+  // FETCH HISTORY
+  const fetchAllHistory = async () => {
+
+    try {
+
+      const response = await axios.get(
+        `${API_URL}/admin/history`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setData(response.data);
+
+      // TOTAL USERS
+      const users =
+        new Set(
+          response.data.map(
+            item => item.username
+          )
+        );
+
+      setStats({
+        totalUsers: users.size,
+        totalCalculations:
+          response.data.length,
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+    }
+  };
+
+  // DELETE ALL
+  const deleteAllHistory = async () => {
+
+    try {
+
+      await axios.delete(
+        `${API_URL}/admin/history`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setData([]);
+
+    } catch (error) {
+
+      console.log(error);
+
+    }
+  };
+
+  useEffect(() => {
+
+    fetchAllHistory();
+
+  }, []);
+
+  // CHART DATA
+  const chartData = [];
+
+  const userMap = {};
+
+  data.forEach((item) => {
+
+    if (userMap[item.username]) {
+
+      userMap[item.username]++;
+
+    } else {
+
+      userMap[item.username] = 1;
+
+    }
+  });
+
+  for (let user in userMap) {
+
+    chartData.push({
+      name: user,
+      calculations: userMap[user],
+    });
+  }
 
   return (
-    <BrowserRouter>
 
-      <div className="navbar">
+    <div className="admin-page">
 
-        <Link to="/">Calculator</Link>
+      <h1 className="admin-title">
+        Admin Dashboard
+      </h1>
 
-        <Link to="/history">History</Link>
+      {/* CARDS */}
+      <div className="admin-cards">
 
-        <Link to="/about">About</Link>
+        <div className="admin-card">
+          <h2>Total Users</h2>
+          <p>{stats.totalUsers}</p>
+        </div>
+
+        <div className="admin-card">
+          <h2>Total Calculations</h2>
+          <p>
+            {stats.totalCalculations}
+          </p>
+        </div>
 
       </div>
 
-      <Routes>
+      {/* CHART */}
+      <div className="chart-box">
 
-        <Route
-          path="/"
-          element={<Calculator />}
-        />
+        <h2>
+          User Activity Chart
+        </h2>
 
-        <Route
-          path="/history"
-          element={<History />}
-        />
+        <ResponsiveContainer
+          width="100%"
+          height={300}
+        >
 
-        <Route
-          path="/about"
-          element={<About />}
-        />
+          <BarChart data={chartData}>
 
-      </Routes>
+            <XAxis dataKey="name" />
 
-    </BrowserRouter>
+            <YAxis />
+
+            <Tooltip />
+
+            <Bar
+              dataKey="calculations"
+            />
+
+          </BarChart>
+
+        </ResponsiveContainer>
+
+      </div>
+
+      {/* DELETE BUTTON */}
+      <button
+        className="delete-btn"
+        onClick={deleteAllHistory}
+      >
+        Delete All History
+      </button>
+
+      {/* USER TABLE */}
+      <div className="table-container">
+
+        <table>
+
+          <thead>
+
+            <tr>
+
+              <th>User</th>
+
+              <th>Expression</th>
+
+              <th>Result</th>
+
+            </tr>
+
+          </thead>
+
+          <tbody>
+
+            {
+              data.map(
+                (item, index) => (
+
+                  <tr key={index}>
+
+                    <td>
+                      {item.username}
+                    </td>
+
+                    <td>
+                      {item.expression}
+                    </td>
+
+                    <td>
+                      {item.result}
+                    </td>
+
+                  </tr>
+                )
+              )
+            }
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </div>
   );
 }
 
-export default App;
+export default Admin;

@@ -1,82 +1,136 @@
 import { useEffect, useState } from "react";
+import axios from "axios";
 
 function History() {
 
     const [history, setHistory] = useState([]);
+    const [search, setSearch] = useState("");
 
-    // GET API
+    const [page, setPage] = useState(1);
+
+    const API_URL = import.meta.env.VITE_API_URL;
+
+    const token = localStorage.getItem("token");
+
     const fetchHistory = async () => {
 
         try {
 
-            const response = await fetch(
-                "http://127.0.0.1:5000/history"
+            const response = await axios.get(
+                `${API_URL}/history?page=${page}&limit=5`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
             );
 
-            const data = await response.json();
-
-            setHistory(data.reverse());
+            setHistory(response.data);
 
         } catch (error) {
 
-            console.log(error);
+            console.log("Error fetching history");
 
         }
     };
 
-    // DELETE API
-    const deleteHistory = async () => {
+    const clearHistory = async () => {
 
         try {
 
-            await fetch(
-                "http://127.0.0.1:5000/history",
+            await axios.delete(
+                `${API_URL}/history`,
                 {
-                    method: "DELETE",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
                 }
             );
 
             setHistory([]);
 
-            localStorage.removeItem(
-                "calculatorHistory"
-            );
-
         } catch (error) {
 
-            console.log(error);
+            console.log("Error deleting history");
 
         }
     };
 
     useEffect(() => {
-
         fetchHistory();
+    }, [page]);
 
-    }, []);
+    // SEARCH FILTER
+    const filteredHistory = history.filter((item) =>
+        item.expression.toLowerCase().includes(search.toLowerCase())
+    );
 
     return (
-        <div className="history-page">
+        <div style={{ padding: "20px" }}>
 
-            <h1>Calculation History</h1>
+            <h2>History</h2>
 
-            <button
-                onClick={deleteHistory}
-                className="delete-btn"
-            >
-                Clear History
+            {/* SEARCH */}
+            <input
+                type="text"
+                placeholder="Search expression..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+            />
+
+            <br /><br />
+
+            {/* DELETE */}
+            <button onClick={clearHistory}>
+                Delete History
             </button>
 
-            {history.map((item, index) => (
+            <br /><br />
 
-                <div
-                    key={index}
-                    className="history-item"
+            {/* HISTORY LIST */}
+            <ul>
+
+                {filteredHistory.map((item, index) => (
+
+                    <li key={index}>
+
+                        <strong>
+                            {item.expression} = {item.result}
+                        </strong>
+
+                        <br />
+
+                        <small>
+                            {new Date(item.createdAt).toLocaleString()}
+                        </small>
+
+                    </li>
+
+                ))}
+
+            </ul>
+
+            {/* PAGINATION */}
+            <div style={{ marginTop: "20px" }}>
+
+                <button
+                    onClick={() => setPage(page - 1)}
+                    disabled={page === 1}
                 >
-                    {item.expression} = {item.result}
-                </div>
+                    Previous
+                </button>
 
-            ))}
+                <span style={{ margin: "0 10px" }}>
+                    Page {page}
+                </span>
+
+                <button
+                    onClick={() => setPage(page + 1)}
+                >
+                    Next
+                </button>
+
+            </div>
 
         </div>
     );
